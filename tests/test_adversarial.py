@@ -29,8 +29,9 @@ def test_v02_machin_pi_bracket():
 
 def test_v03_n2_certificates_pass():
     info = vzf.verify_n2_circle_certificates()
-    assert info["origin_lb"] == Fraction(25, 66)
-    assert info["R_corner"] == Fraction(50, 33)
+    assert info["origin_lb"] == Fraction(625, 1254)
+    assert info["R_corner"] == Fraction(1250, 627)
+    assert info["y_corner"] == Fraction(522144, 1161875)
     assert info["exp_y_ub"] < info["R_corner"]
 
 
@@ -47,9 +48,9 @@ def test_v03_negative_control_rejects_overclaimed_dawson_u0():
 
 
 def test_v03_negative_control_rejects_corrupted_pi():
-    # Corrupted pi_ub = 4 MUST fail origin bound (119/50)/(8) = 119/400 > 1/4? Wait: use pi_ub = 5 => 119/500 < 1/4!
+    # Corrupted pi_ub = 7 MUST fail origin bound (119/50)/(2*7*(19/25)) = 85/380 < 1/4!
     with pytest.raises(AssertionError):
-        vzf.verify_n2_circle_certificates(pi_ub=Fraction(5, 1))
+        vzf.verify_n2_circle_certificates(pi_ub=Fraction(7, 1))
 
 
 def test_v04_riccati_and_identities():

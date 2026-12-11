@@ -65,4 +65,18 @@ theorem riccati_barrier_slope (N r B : Int) (h : N * r * (B * B) + N * (N - 1) *
     omega
   omega
 
+/-- Birnbaum (1942) Mills-ratio tail-integrand identity:
+    (t^2 + 1)^2 - (t^4 + 2*t^2 - 1) = 2 > 0 for all t, proving d/dt(-t/(t^2+1) * phi(t)) < phi(t). -/
+theorem birnbaum_tail_integrand_gap (t2 : Int) :
+    (t2 + 1) * (t2 + 1) - (t2 * t2 + 2 * t2 - 1) = 2 := by
+  rw [Int.add_mul, Int.mul_add, Int.mul_add]
+  omega
+
+/-- Birnbaum quadratic barrier identity: when s^2 = z^2 + 4, ((s + z)/2) * ((s - z)/2) = 1
+    (equivalently (s + z) * (s - z) = 4). -/
+theorem birnbaum_quad_identity (z s : Int) (hs : s * s = z * z + 4) :
+    (s + z) * (s - z) = 4 := by
+  rw [Int.add_mul, Int.mul_sub, Int.mul_sub, Int.mul_comm z s]
+  omega
+
 end VmfSharpLSI

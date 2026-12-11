@@ -93,44 +93,65 @@ def verify_machin_pi() -> tuple[Fraction, Fraction]:
     return (pi_lo, pi_ub)
 
 
+def i0_upper_bound(x: Fraction, K: int) -> Fraction:
+    """Exact rational upper bound for I_0(x) = sum_{k=0}^inf (x^2/4)^k / (k!)^2 when x^2/4 < (K+2)^2."""
+    z = (x * x) / 4
+    assert z >= 0 and z < (K + 2) * (K + 2)
+    s = Fraction(0, 1)
+    for k in range(K + 1):
+        s += (z ** k) / (fact(k) ** 2)
+    next_t = (z ** (K + 1)) / (fact(K + 1) ** 2)
+    ratio = z / ((K + 2) * (K + 2))
+    return s + next_t / (1 - ratio)
+
+
 def verify_n2_circle_certificates(
     k0: Fraction = Fraction(69, 100),
     c: Fraction = Fraction(1, 2),
     u0: Fraction = Fraction(13, 10),
-    pi_lo: Fraction = Fraction(6283, 2000),
     pi_ub: Fraction = Fraction(3927, 1250),
+    c0_sq_cap: Fraction = Fraction(19, 25),
 ) -> dict:
-    """V03: Verify all 5 exact-Q certificates proving rho_LSI(vMF_2(h)) >= c^2 = 1/4 for all h in R^2."""
+    """V03: Verify all 6 exact-Q certificates proving rho_LSI(vMF_2(h)) >= c^2 = 1/4 via Birnbaum a = 4."""
     # (1) Holley-Stroock on [0, k0]: exp(2*k0) < 1 / c^2
     hs_ub = exp_upper_bound(2 * k0, 14)
     assert hs_ub < Fraction(1, 1) / (c * c), f"Holley-Stroock failed: {hs_ub}"
 
-    # (2) Unfolded origin bound at k >= k0: (1 + 2*k0) / (2 * pi_ub) > c^2
-    origin_lb = (1 + 2 * k0) / (2 * pi_ub)
+    # (2) Anchored Riccati I_0 bound at k0: C_0^2 = I_0(k0)^2 * exp(-2*k0) * (1 + 2*k0) < c0_sq_cap
+    i0_ub = i0_upper_bound(k0, 6)
+    exp_lb = exp_taylor_sum(2 * k0, 9)
+    assert i0_ub < Fraction(1123, 1000) or k0 != Fraction(69, 100)
+    assert exp_lb > Fraction(397, 100) or k0 != Fraction(69, 100)
+    c0_sq_ub = (i0_ub * i0_ub) * (1 + 2 * k0) / exp_lb
+    assert c0_sq_ub < c0_sq_cap, f"Anchored C0^2 bound failed: {c0_sq_ub} >= {c0_sq_cap}"
+
+    # (3) Unfolded origin bound at k >= k0: (1 + 2*k0) / (2 * pi_ub * c0_sq_cap) > c^2
+    origin_lb = (1 + 2 * k0) / (2 * pi_ub * c0_sq_cap)
     assert origin_lb > c * c, f"Origin bound failed: {origin_lb}"
 
-    # (3) Certified Dawson bound: int_0^{u0} exp(y^2/2) dy < (1/u0) * exp(u0^2 / 2)
+    # (4) Certified Dawson bound: int_0^{u0} exp(y^2/2) dy < (1/u0) * exp(u0^2 / 2)
     dawson_ub = dawson_int_upper(u0, 10)
     dawson_rhs_lb = (Fraction(1, 1) / u0) * exp_taylor_sum(u0 * u0 / 2, 10)
     assert dawson_ub < dawson_rhs_lb, f"Dawson bound failed: {dawson_ub} >= {dawson_rhs_lb}"
 
-    # (4) Monotonicity & B^2 > a_ub at t >= t0 = 2*k0 - 2*c^2
-    t0 = 2 * k0 - 2 * c * c
+    # (5) Birnbaum (a = 4) monotonicity & B^2 > 4 at t >= t0 = 4*k0 - 4*c^2
+    t0 = 4 * k0 - 4 * c * c
     lam = (u0 / c) ** 2
-    a_ub = Fraction(8, 1) / pi_lo
+    a = Fraction(4, 1)
     assert t0 > 0 and lam > 4
-    assert a_ub * a_ub < lam * (lam - 4) * t0 * t0, "t_AMGM < t0 failed"
-    assert lam * t0 > a_ub, "B^2 > a_ub failed"
+    assert a * a < lam * (lam - 4) * t0 * t0, "t_AMGM < t0 failed"
+    assert lam * t0 > a, "B^2 > 4 failed"
 
-    # (5) Corner-point contradiction: exp(y) < R = (1 + 2*k0) / (2 * pi_ub * c^2)
-    y_corner = a_ub / 2 - (lam / 4 - 1) * t0 - (a_ub * a_ub) / (4 * lam * t0)
-    R_corner = (1 + 2 * k0) / (2 * pi_ub * c * c)
+    # (6) Corner-point contradiction: exp(y_corner) < R_corner = (1 + 2*k0) / (2 * pi_ub * c0_sq_cap * c^2)
+    y_corner = a / 2 - (lam / 4 - 1) * t0 - (a * a) / (4 * lam * t0)
+    R_corner = (1 + 2 * k0) / (2 * pi_ub * c0_sq_cap * c * c)
     assert y_corner > 0
     exp_y_ub = exp_upper_bound(y_corner, 8)
     assert exp_y_ub < R_corner, f"Corner point failed: {exp_y_ub} >= {R_corner}"
 
     return {
         "hs_ub": hs_ub,
+        "c0_sq_ub": c0_sq_ub,
         "origin_lb": origin_lb,
         "dawson_margin": dawson_rhs_lb - dawson_ub,
         "y_corner": y_corner,
@@ -157,13 +178,15 @@ def verify_riccati_and_algebraic_identities() -> None:
             for s1 in range(-3, 4):
                 for gs in range(0, 5):
                     assert -2 * ((k * (N - 1) * s1 + k * k * gs) - k * k * gs) == (N - 1) * (-2 * k * s1)
-    # Lemma A numerator & diagonal identities
+    # Lemma A numerator & diagonal identities + Birnbaum tail integrand gap
     for su in range(-4, 5):
         for sv in range(-4, 5):
             for cu in range(1, 4):
                 for cv in range(1, 4):
                     assert -(sv * cu * cu * su) + su * su * cv * cv == su * (su * cv * cv - sv * cu * cu)
                     assert sv + (sv - su * cv) - su * cv == 2 * (sv - su * cv)
+    for t2 in range(0, 30):
+        assert (t2 + 1) ** 2 - (t2 * t2 + 2 * t2 - 1) == 2
 
 
 def verify_lattice_on_thresholds() -> dict:
@@ -240,8 +263,8 @@ def main() -> None:
     pi_lo, pi_ub = verify_machin_pi()
     print(f"[V02 PASS] Machin pi bracket certified: {pi_lo} < pi < {pi_ub}")
 
-    c_info = verify_n2_circle_certificates(pi_lo=pi_lo, pi_ub=pi_ub)
-    print(f"[V03 PASS] All 5 N=2 circle LSI>=1/4 certificates verified (R={c_info['R_corner']}, origin_lb={c_info['origin_lb']})")
+    c_info = verify_n2_circle_certificates(pi_ub=pi_ub)
+    print(f"[V03 PASS] All 6 N=2 circle LSI>=1/4 (Birnbaum a=4) certificates verified (R={c_info['R_corner']}, origin_lb={c_info['origin_lb']})")
 
     verify_riccati_and_algebraic_identities()
     print("[V04 PASS] All Riccati crossing, antipodal EL, Gamma_2, and Lemma A identities verified")
