@@ -1,0 +1,6 @@
+name = "VmfSharpLSI"
+defaultTargets = ["VmfSharpLSI"]
+
+[[lean_lib]]
+name = "VmfSharpLSI"
+moreLeanArgs = ["-DwarningAsError=true"]
